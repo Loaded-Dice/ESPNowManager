@@ -1,0 +1,65 @@
+#######################################
+# Syntax Coloring Map For ESPNowManager
+#######################################
+
+#######################################
+# Datatypes (KEYWORD1)
+#######################################
+
+ESPNowManager	KEYWORD1
+DeviceRole	KEYWORD1
+pairing_message_t	KEYWORD1
+name_message_t	KEYWORD1
+peer_entry_t	KEYWORD1
+rssi_entry_t	KEYWORD1
+
+#######################################
+# Methods and Functions (KEYWORD2)
+#######################################
+
+begin	KEYWORD2
+end	KEYWORD2
+update	KEYWORD2
+startPairingMode	KEYWORD2
+stopPairingMode	KEYWORD2
+autoPair	KEYWORD2
+isPaired	KEYWORD2
+isDead	KEYWORD2
+setDeviceName	KEYWORD2
+getDeviceName	KEYWORD2
+getPeerName	KEYWORD2
+getPeerCount	KEYWORD2
+getPeerList	KEYWORD2
+getPeerByMac	KEYWORD2
+getPeerByIndex	KEYWORD2
+getPeerByName	KEYWORD2
+deletePeer	KEYWORD2
+deleteAllPeers	KEYWORD2
+connectOne	KEYWORD2
+sendData	KEYWORD2
+getLastSentMs	KEYWORD2
+getLastRecvMs	KEYWORD2
+enableRssi	KEYWORD2
+rssiDelay	KEYWORD2
+getRssi	KEYWORD2
+setUserRecvCallback	KEYWORD2
+setConnectionLostCallback	KEYWORD2
+
+#######################################
+# Constants (LITERAL1)
+#######################################
+
+MASTER	LITERAL1
+SLAVE	LITERAL1
+PAIRING_NONE	LITERAL1
+PAIRING_PAIRED	LITERAL1
+PAIRING_DEAD	LITERAL1
+MSG_PAIR_REQUEST	LITERAL1
+MSG_PAIR_RESPONSE	LITERAL1
+MSG_PAIR_CONFIRM	LITERAL1
+MSG_NES_COMMAND	LITERAL1
+MSG_ALIVE_REQUEST	LITERAL1
+MSG_ALIVE_RESPONSE	LITERAL1
+MSG_NAME_REQUEST	LITERAL1
+MSG_NAME_RESPONSE	LITERAL1
+ESPNOW_MAX_PEERS	LITERAL1
