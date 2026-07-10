@@ -1,0 +1,31 @@
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Arduino IDE files
+*.hex
+*.elf
+*.map
+
+# Build artifacts
+.pio/
+build/
+*.o
+*.a
+
+# Temporary files
+*.tmp
+*.bak
+*.log

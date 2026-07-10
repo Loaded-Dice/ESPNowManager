@@ -1,0 +1,31 @@
+{
+  "name": "ESPNowManager",
+  "version": "1.0.0",
+  "description": "Dynamic passive/active ESP-NOW pairing manager for ESP32. Runtime passive (advertise + auto-accept) and active (scan + pick) pairing with simultaneous multi-peer sessions, live device discovery, persistent peer list (EEPROM), device aliasing, keepalive watchdog and optional RSSI monitoring.",
+  "keywords": "esp-now, espnow, esp32, pairing, wireless, multi-peer, discovery, rssi, communication",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Loaded-Dice/ESPNowManager.git"
+  },
+  "authors": [
+    {
+      "name": "Marlon Graeber",
+      "email": "marlon.graeber@gmail.com"
+    }
+  ],
+  "license": "MIT",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "headers": "ESPNowManager.h",
+  "examples": [
+    "examples/Passive_ESPNowManager/Passive_ESPNowManager.ino",
+    "examples/Active_ESPNowManager/Active_ESPNowManager.ino",
+    "examples/DualRole_ESPNowManager/DualRole_ESPNowManager.ino"
+  ],
+  "export": {
+    "exclude": [
+      ".pio",
+      "platformio.ini"
+    ]
+  }
+}

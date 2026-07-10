@@ -7,10 +7,12 @@
 #######################################
 
 ESPNowManager	KEYWORD1
-DeviceRole	KEYWORD1
+session_t	KEYWORD1
+discovered_t	KEYWORD1
+peer_entry_t	KEYWORD1
 pairing_message_t	KEYWORD1
 name_message_t	KEYWORD1
-peer_entry_t	KEYWORD1
+rssi_message_t	KEYWORD1
 rssi_entry_t	KEYWORD1
 
 #######################################
@@ -20,10 +22,22 @@ rssi_entry_t	KEYWORD1
 begin	KEYWORD2
 end	KEYWORD2
 update	KEYWORD2
-startPairingMode	KEYWORD2
-stopPairingMode	KEYWORD2
-autoPair	KEYWORD2
+startPassivePairing	KEYWORD2
+stopPassivePairing	KEYWORD2
+isAdvertising	KEYWORD2
+startActiveScan	KEYWORD2
+stopActiveScan	KEYWORD2
+isScanning	KEYWORD2
+getDiscoveredCount	KEYWORD2
+getDiscoveredList	KEYWORD2
+clearDiscovered	KEYWORD2
+pairWith	KEYWORD2
+connectOne	KEYWORD2
+unpair	KEYWORD2
+unpairAll	KEYWORD2
 isPaired	KEYWORD2
+isPairedWith	KEYWORD2
+getActivePeerCount	KEYWORD2
 isDead	KEYWORD2
 setDeviceName	KEYWORD2
 getDeviceName	KEYWORD2
@@ -35,25 +49,24 @@ getPeerByIndex	KEYWORD2
 getPeerByName	KEYWORD2
 deletePeer	KEYWORD2
 deleteAllPeers	KEYWORD2
-connectOne	KEYWORD2
 sendData	KEYWORD2
+sendDataAll	KEYWORD2
 getLastSentMs	KEYWORD2
 getLastRecvMs	KEYWORD2
 enableRssi	KEYWORD2
 rssiDelay	KEYWORD2
 getRssi	KEYWORD2
+sendRssiPing	KEYWORD2
 setUserRecvCallback	KEYWORD2
 setConnectionLostCallback	KEYWORD2
+setPairedCallback	KEYWORD2
+setRssiEchoCallback	KEYWORD2
 
 #######################################
 # Constants (LITERAL1)
 #######################################
 
-MASTER	LITERAL1
-SLAVE	LITERAL1
-PAIRING_NONE	LITERAL1
-PAIRING_PAIRED	LITERAL1
-PAIRING_DEAD	LITERAL1
+MSG_ADVERTISE	LITERAL1
 MSG_PAIR_REQUEST	LITERAL1
 MSG_PAIR_RESPONSE	LITERAL1
 MSG_PAIR_CONFIRM	LITERAL1
@@ -62,4 +75,8 @@ MSG_ALIVE_REQUEST	LITERAL1
 MSG_ALIVE_RESPONSE	LITERAL1
 MSG_NAME_REQUEST	LITERAL1
 MSG_NAME_RESPONSE	LITERAL1
+MSG_RSSI_PING	LITERAL1
+MSG_RSSI_ECHO	LITERAL1
 ESPNOW_MAX_PEERS	LITERAL1
+ESPNOW_MAX_ACTIVE	LITERAL1
+ESPNOW_MAX_DISCOVERED	LITERAL1

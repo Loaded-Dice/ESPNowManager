@@ -1,195 +1,157 @@
-# ESP-NOW Auto Pairing Library
+# ESPNowManager
 
-A library that provides automatic pairing functionality using ESP-NOW between ESP32 devices.
+Dynamic **passive / active** ESP-NOW pairing manager for ESP32, with **simultaneous
+multi-peer sessions**, live device discovery, a persistent peer list, keepalive
+watchdog and optional RSSI monitoring.
 
-## Features
+Instead of hard-coded Master/Slave roles, a device chooses its pairing behaviour at
+runtime — think BLE advertiser / scanner:
 
-- Selectable Master/Slave roles at instantiation
-- Automatic saving of pairing results to non-volatile memory (EEPROM)
-- Functions for reading and clearing pairing data
-- Simple API for ESP-NOW communication
+- **Passive (advertiser):** broadcasts "I'm available" beacons for a time window and
+  auto-accepts incoming pairing requests during it. Known peers (flash whitelist) are
+  accepted **always**, so a device reconnects on its own after the first pairing.
+- **Active (scanner):** listens for advertisers, collects them in a discovery list,
+  then you pick one and it drives the handshake.
 
-## Installation
+Because pairing is decoupled from the device, one board can be **passive toward one
+peer and active toward another at the same time** — e.g. a robot controller that is
+passive toward a joystick while actively pairing with an end-effector tool. All live
+links are kept in a single multi-peer session table.
 
-1. Copy this library folder to the Arduino IDE libraries folder
-2. Restart Arduino IDE
+## Installation (PlatformIO)
 
-## Basic Usage
-
-### 1. Include the Library
-
-```cpp
-#include <ESPNowAutoPairing.h>
+```ini
+lib_deps =
+    https://github.com/Loaded-Dice/ESPNowManager.git#v1.0.0
 ```
 
-### 2. Create Instance
+## Quick start
+
+### Passive device (a tool that waits to be paired)
 
 ```cpp
-// For Master use
-ESPNowAutoPairing espNow(MASTER);
+#include <ESPNowManager.h>
 
-// For Slave use
-ESPNowAutoPairing espNow(SLAVE);
-```
+ESPNowManager espNow;
 
-### 3. Initialization
+void onRecv(const uint8_t* mac, const uint8_t* data, int len) {
+    // handle payload from a controller; reply with espNow.sendData(mac, ...)
+}
 
-```cpp
 void setup() {
-    Serial.begin(115200);
+    espNow.setDeviceName("Gripper-Tool");
+    espNow.setUserRecvCallback(onRecv);
     espNow.begin();
-}
-```
-
-## API Reference
-
-### Constructor
-
-```cpp
-ESPNowAutoPairing(DeviceRole role)
-```
-
-- `role`: Specify `MASTER` or `SLAVE`
-
-### Methods
-
-#### `void begin()`
-Initialize the library. Call this in setup().
-
-#### `void startPairingMode()`
-Start pairing mode.
-
-#### `void stopPairingMode()`
-Stop pairing mode.
-
-#### `bool isPaired()`
-Check if pairing is complete.
-
-**Return value:**
-- `true`: Paired
-- `false`: Not paired
-
-#### `uint8_t* getPairedMacAddress()`
-Get the paired MAC address.
-
-**Return value:**
-- Pointer to paired MAC address (6 bytes)
-
-#### `void clearPairingData()`
-Clear saved pairing data.
-
-#### `void sendData(uint8_t* data, size_t len)`
-Send data to paired device.
-
-**Parameters:**
-- `data`: Pointer to data to send
-- `len`: Data size
-
-#### `void setUserRecvCallback(void (*callback)(const uint8_t*, const uint8_t*, int))`
-Set user-defined receive callback function.
-
-**Parameters:**
-- `callback`: Function pointer called on data reception
-
-## Pairing Procedure
-
-### Master Side Procedure
-1. Call `startPairingMode()` to enter pairing mode
-2. Broadcast PAIR_REQUEST
-3. Receive PAIR_RESPONSE from Slave
-4. Send PAIR_CONFIRM to complete pairing
-
-### Slave Side Procedure
-1. Call `startPairingMode()` to enter pairing mode
-2. Wait for PAIR_REQUEST from Master
-3. Send PAIR_RESPONSE when PAIR_REQUEST is received
-4. Receive PAIR_CONFIRM from Master to complete pairing
-
-## Message Structure
-
-```cpp
-typedef struct {
-    uint8_t type;        // Message type
-    uint8_t mac[6];      // Sender's MAC address
-    uint8_t data[8];     // Additional data
-} pairing_message_t;
-```
-
-### Message Types
-
-- `PAIR_REQUEST (0x01)`: Pairing request
-- `PAIR_RESPONSE (0x02)`: Pairing response
-- `PAIR_CONFIRM (0x03)`: Pairing confirmation
-- `NES_COMMAND (0x10)`: Normal data communication
-
-## Important Callback Function Notes
-
-**⚠️ Important**: Drawing operations with M5.Lcd inside ESP-NOW callback functions will cause memory violations.
-
-### Problem Cause
-- ESP-NOW callback functions execute in interrupt context
-- M5.Lcd drawing operations internally perform task switching and memory allocation
-- SPI communication conflicts may occur
-
-### Correct Implementation
-
-```cpp
-// Manage data with global variables
-pairing_message_t msg;
-bool RCVD = false;
-
-// Only minimal processing in callback function
-void OnDataRecvUser(const uint8_t *mac_addr, const uint8_t *incomingData, int data_len) {
-  if (data_len >= (int)sizeof(pairing_message_t)) {
-    RCVD = true;
-    memcpy(&msg, incomingData, sizeof(msg));
-  }
+    espNow.startPassivePairing(30000);   // advertise + auto-accept for 30 s
 }
 
-// Safe drawing operations in main loop
 void loop() {
-  if(RCVD == true && PAIR_STATUS == PAIRED) {
-    if (msg.type == NES_COMMAND) {
-      // Safe drawing operations here
-      M5.Lcd.printf("Received: %02X %02X...", msg.data[0], msg.data[1]);
-    }
-    RCVD = false;  // Reset flag
-  }
+    espNow.update();                     // must be called from loop()
 }
 ```
 
-## Usage Examples
+### Active device (picks who to pair with)
 
-See the `examples` folder for detailed usage examples:
+```cpp
+#include <ESPNowManager.h>
 
-- `MasterAtomS3_M5Unified`: Master side implementation using AtomS3
-- `SlaveM5StackS3_M5Unified`: Slave side implementation using M5StackS3
+ESPNowManager espNow;
 
-## Sample Code Features
+void setup() {
+    espNow.setDeviceName("Robot-Controller");
+    espNow.begin();
+    espNow.startActiveScan(8000);        // collect advertisers for 8 s
+}
 
-### Display Improvements
-- Appropriate screen display according to pairing status
-- Screen clearing only on status changes (prevents flickering)
-- Visual display of MAC addresses and transmitted/received data
+void loop() {
+    espNow.update();
 
-### Operation Methods
-- **Master/Slave Common**: Long press Button A (1 second) to start pairing mode
-- Automatic pairing data clear function
-- Real-time data transmission/reception display
+    // once the scan window has closed, pick from the discovery list:
+    // for (uint8_t i = 0; i < espNow.getDiscoveredCount(); i++) { ... }
+    // espNow.pairWith(index);           // or espNow.pairWith(mac)
 
-### Data Communication
-- MAC address transmission every 2 seconds
-- Communication in 8-byte data format
-- Detailed logging via serial output
+    if (espNow.isPaired()) {
+        uint8_t payload[] = { 0x42 };
+        espNow.sendDataAll(payload, sizeof(payload));   // to every paired peer
+    }
+}
+```
+
+See the [`examples/`](examples) folder for complete `Passive`, `Active` and
+`DualRole` sketches (the last one is passive and active simultaneously).
+
+## API overview
+
+### Lifecycle
+| Method | Description |
+| --- | --- |
+| `begin()` | Bring up WiFi STA + ESP-NOW, load the peer list from EEPROM. |
+| `update()` | Drive advertise/scan windows and per-session keepalive. Call from `loop()`. |
+| `end()` | Stop ESP-NOW and release WiFi. |
+
+### Pairing (runtime role)
+| Method | Description |
+| --- | --- |
+| `startPassivePairing(ms)` / `stopPassivePairing()` | Advertise + auto-accept for a window. |
+| `startActiveScan(ms)` / `stopActiveScan()` | Collect nearby advertisers. |
+| `isAdvertising()` / `isScanning()` | Current mode flags. |
+| `getDiscoveredCount()` / `getDiscoveredList()` / `clearDiscovered()` | The scan results. |
+| `pairWith(mac)` / `pairWith(index)` | Initiate a handshake with a chosen peer. |
+| `connectOne(idx\|name\|mac)` | Reconnect to a **known** (persisted) peer. |
+| `unpair(mac)` / `unpairAll()` | Tear down a live session. |
+
+### Status & sessions
+| Method | Description |
+| --- | --- |
+| `isPaired()` | Any active session? |
+| `isPairedWith(mac)` | Paired with a specific peer? |
+| `getActivePeerCount()` | Number of live sessions. |
+| `isDead()` | ESP-NOW stopped (after `end()`). |
+
+### Send
+| Method | Description |
+| --- | --- |
+| `sendData(mac, data, len)` | Send to one peer. |
+| `sendDataAll(data, len)` | Send to every paired peer. |
+
+### Names & persistent peer list
+`setDeviceName()`, `getDeviceName()`, `getPeerName([mac])`, `getPeerCount()`,
+`getPeerList()`, `getPeerByMac/Index/Name()`, `deletePeer()`, `deleteAllPeers()`.
+Peer aliases are exchanged automatically after pairing and persisted in EEPROM, so
+both sides remember each other and auto-accept on reconnect.
+
+### RSSI (optional)
+`enableRssi()`, `rssiDelay()`, `getRssi(mac)`, `sendRssiPing([mac])`,
+`setRssiEchoCallback()`. On IDF 5.x RSSI is captured from the receive metadata; on
+IDF 4.x a promiscuous path is used.
+
+### Callbacks
+```cpp
+espNow.setUserRecvCallback([](const uint8_t* mac, const uint8_t* data, int len){ ... });
+espNow.setPairedCallback  ([](const uint8_t* mac, const char* name){ ... });
+espNow.setConnectionLostCallback([](const uint8_t* mac){ ... });
+```
+
+## Compile-time configuration
+
+Override before including the header (or via `build_flags`):
+
+| Macro | Default | Meaning |
+| --- | --- | --- |
+| `ESPNOW_MAX_ACTIVE` | 6 | Simultaneous live sessions. |
+| `ESPNOW_MAX_PEERS` | 10 | Persisted known-peer / whitelist entries. |
+| `ESPNOW_MAX_DISCOVERED` | 12 | Advertisers cached during a scan. |
+
+Keepalive timing is tunable at runtime before `begin()`: `aliveTimeoutMs`,
+`aliveResponseMs`, `masterMaxRetries`, `pairBroadcastIntervalMs`, `pairTimeoutMs`.
 
 ## Notes
 
-- Uses 7 bytes of EEPROM (6 bytes MAC address + 1 byte pairing status)
-- Normal data communication is not performed during pairing mode
-- Once pairing is complete, settings are retained even after power off
-- **Do not perform drawing operations in callback functions** (causes memory violations)
-- Tested with M5Unified library
+- All ESP-NOW callbacks run in a driver context — keep your `UserRecvCallback` short;
+  copy data into a buffer/flag and do heavy work (displays, SPI, etc.) from `loop()`.
+- The first byte of every frame is a message type. When sending raw user data, avoid
+  colliding with the reserved `MSG_*` bytes.
 
 ## License
 
-This library is released under the MIT License.
+MIT — see [LICENSE](LICENSE).
