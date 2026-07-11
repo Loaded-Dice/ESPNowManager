@@ -123,6 +123,8 @@ struct session_t {
     unsigned long aliveSentAt;
     uint8_t       sendFailCount;
     int8_t        rssi;
+    bool          namePending;       // paired, still waiting for the peer's alias
+    unsigned long namePendingSince;  // millis() when the name wait started
 };
 
 // ---------------------------------------------------------------------------
@@ -247,6 +249,7 @@ public:
     uint8_t  masterMaxRetries        = DEFAULT_MASTER_MAX_RETRIES;
     uint32_t pairBroadcastIntervalMs = 500;    // ms between MSG_ADVERTISE beacons
     uint32_t pairTimeoutMs           = 10000;  // drop a half-open handshake after this
+    uint32_t nameTimeoutMs           = 1500;   // no name exchanged -> save peer as "unknown-<MAC>"
 
     // ---- Callbacks ---------------------------------------------------------
     typedef void (*UserRecvCallback)(const uint8_t* mac_addr,
@@ -307,6 +310,7 @@ private:
     void loadPeerList();
     void savePeerList();
     void updateOrAddPeer(const uint8_t* mac, const char* name);
+    void persistUnknown(const uint8_t* mac);   // save a nameless paired peer as "unknown-<MAC>"
     uint16_t calcEntryChecksum(const peer_entry_t& e) const;
 
     // ---- ESP-NOW peer registration -----------------------------------------

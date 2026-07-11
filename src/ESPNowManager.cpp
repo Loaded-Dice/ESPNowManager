@@ -168,6 +168,13 @@ void ESPNowManager::update() {
             continue;
         }
 
+        // Name-exchange fallback: if the peer never reported its alias within
+        // nameTimeoutMs, persist it as "unknown-<MAC>" so it still enters the list.
+        if (s->namePending && now - s->namePendingSince > nameTimeoutMs) {
+            s->namePending = false;
+            persistUnknown(s->mac);
+        }
+
         if (s->awaitingAlive) {
             if (now - s->aliveSentAt > aliveResponseMs) {
                 Serial.println("[ESPNowManager] No ALIVE_RESPONSE. Session lost.");
@@ -843,6 +850,20 @@ void ESPNowManager::OnDataRecv(const uint8_t* mac_addr, const uint8_t* data, int
 #endif
 
 // ===========================================================================
+// persistUnknown() — save a paired peer that never sent its alias
+// ===========================================================================
+void ESPNowManager::persistUnknown(const uint8_t* mac) {
+    if (getPeerByMac(mac) != nullptr) return;   // already known — keep its real name
+    char nm[ESPNOW_NAME_LEN];
+    snprintf(nm, sizeof(nm), "unknown-%02X%02X%02X%02X%02X%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    updateOrAddPeer(mac, nm);                   // writes + reloads the flash list
+    session_t* s = findSession(mac);            // reflect placeholder in the live session
+    if (s) { strncpy(s->name, nm, ESPNOW_NAME_LEN - 1); s->name[ESPNOW_NAME_LEN - 1] = '\0'; }
+    Serial.printf("[ESPNowManager] No name from peer — saved as '%s'\n", nm);
+}
+
+// ===========================================================================
 // handleRecv() — instance-side dispatcher (no IDF-version branching here)
 // ===========================================================================
 void ESPNowManager::handleRecv(const uint8_t* mac_addr, const uint8_t* data, int len) {
@@ -864,7 +885,10 @@ void ESPNowManager::handleRecv(const uint8_t* mac_addr, const uint8_t* data, int
         const name_message_t* nm = (const name_message_t*)data;
         updateOrAddPeer(mac_addr, nm->name);          // persist the requester
         session_t* s = findSession(mac_addr);
-        if (s) { strncpy(s->name, nm->name, ESPNOW_NAME_LEN - 1); s->name[ESPNOW_NAME_LEN - 1] = '\0'; }
+        if (s) {
+            strncpy(s->name, nm->name, ESPNOW_NAME_LEN - 1); s->name[ESPNOW_NAME_LEN - 1] = '\0';
+            s->namePending = false;
+        }
         sendNameResponse(mac_addr);
         return;
     }
@@ -873,7 +897,10 @@ void ESPNowManager::handleRecv(const uint8_t* mac_addr, const uint8_t* data, int
         const name_message_t* nm = (const name_message_t*)data;
         updateOrAddPeer(mac_addr, nm->name);
         session_t* s = findSession(mac_addr);
-        if (s) { strncpy(s->name, nm->name, ESPNOW_NAME_LEN - 1); s->name[ESPNOW_NAME_LEN - 1] = '\0'; }
+        if (s) {
+            strncpy(s->name, nm->name, ESPNOW_NAME_LEN - 1); s->name[ESPNOW_NAME_LEN - 1] = '\0';
+            s->namePending = false;
+        }
         Serial.printf("[ESPNowManager] Peer name: %s\n", nm->name);
         return;
     }
@@ -957,6 +984,8 @@ void ESPNowManager::handleRecv(const uint8_t* mac_addr, const uint8_t* data, int
             esp_now_send(mac_addr, (uint8_t*)&conf, sizeof(conf));
             Serial.println("[ESPNowManager] PAIR_CONFIRM sent");
 
+            s->namePending      = true;        // await the peer's NAME_RESPONSE
+            s->namePendingSince = millis();
             if (_pairedCb) _pairedCb(s->mac, s->name);
             sendNameRequest(mac_addr);         // triggers bidirectional name exchange
             return;
@@ -967,8 +996,10 @@ void ESPNowManager::handleRecv(const uint8_t* mac_addr, const uint8_t* data, int
             session_t* s = findSession(mac_addr);
             if (!s || s->initiator) return;
             Serial.println("[ESPNowManager] PAIR_CONFIRM received — paired");
-            s->paired       = true;
-            s->lastActivity = millis();
+            s->paired           = true;
+            s->lastActivity     = millis();
+            s->namePending      = true;        // await the initiator's NAME_REQUEST
+            s->namePendingSince = millis();
             if (_pairedCb) _pairedCb(s->mac, s->name);
             return;
         }
